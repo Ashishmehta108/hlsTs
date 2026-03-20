@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({
   // Use relative path so Nginx proxy handles it
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: (import.meta as any).env?.VITE_API_URL || '/api',
 });
 
 // Users API

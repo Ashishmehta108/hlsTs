@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVideos, createVideo, deleteVideo, getUploadUrl, uploadFileToS3 } from '../api';
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 
 export default function Videos() {
   const queryClient = useQueryClient();
@@ -44,16 +48,10 @@ export default function Videos() {
     try {
       setUploading(true);
 
-      // 1. Get presigned URL from backend
       const { uploadUrl } = await getUploadUrl(file.name);
-
-      // 2. Upload file directly to S3/R2
       await uploadFileToS3(uploadUrl, file);
-
-      // The public URL depends on your R2 setup, this is just a placeholder example
       const fileUrl = uploadUrl.split('?')[0];
 
-      // 3. Save video metadata to database
       createMutation.mutate({
         title,
         description,
@@ -68,56 +66,100 @@ export default function Videos() {
     }
   };
 
-  if (isLoading) return <div>Loading videos...</div>;
+  if (isLoading) return <div className="p-4 text-center">Loading videos...</div>;
 
   return (
-    <div>
-      <h2>Videos</h2>
+    <div className="grid gap-8 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+      <Card className="col-span-1">
+        <CardHeader>
+          <CardTitle>Upload Video</CardTitle>
+          <CardDescription>Upload a new video to the platform.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="title">Title</Label>
+              <Input
+                id="title"
+                placeholder="My Awesome Stream"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Input
+                id="description"
+                placeholder="Highlights from the session..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="userId">User ID</Label>
+              <Input
+                id="userId"
+                type="number"
+                placeholder="1"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="file">Video File</Label>
+              <Input
+                id="file"
+                type="file"
+                accept="video/*"
+                onChange={handleFileChange}
+                required
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={uploading || createMutation.isPending}>
+              {uploading ? 'Uploading...' : 'Add Video'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          placeholder="Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <input
-          type="text"
-          placeholder="Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <input
-          type="number"
-          placeholder="User ID"
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-          required
-        />
-        <input
-          type="file"
-          accept="video/*"
-          onChange={handleFileChange}
-          required
-        />
-        <button type="submit" disabled={uploading || createMutation.isPending}>
-          {uploading ? 'Uploading...' : 'Add Video'}
-        </button>
-      </form>
-
-      <ul>
-        {videos?.map((v: any) => (
-          <li key={v.id}>
-            <strong>{v.title}</strong> - {v.description}
-            <br />
-            <a href={v.url} target="_blank" rel="noreferrer">Watch Video</a>
-            <button onClick={() => deleteMutation.mutate(v.id)} disabled={deleteMutation.isPending}>
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Card className="col-span-1 md:col-span-2">
+        <CardHeader>
+          <CardTitle>Video Library</CardTitle>
+          <CardDescription>Manage your uploaded videos.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
+            {videos?.map((v: any) => (
+              <Card key={v.id} className="overflow-hidden bg-muted/20">
+                <CardHeader className="p-4">
+                  <CardTitle className="text-lg">{v.title}</CardTitle>
+                  <CardDescription className="line-clamp-2">{v.description || 'No description provided.'}</CardDescription>
+                </CardHeader>
+                <CardFooter className="p-4 pt-0 flex justify-between gap-2">
+                  <Button variant="secondary" size="sm" asChild>
+                    <a href={v.url} target="_blank" rel="noreferrer">Watch</a>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => deleteMutation.mutate(v.id)}
+                    disabled={deleteMutation.isPending}
+                  >
+                    Delete
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+            {!videos?.length && (
+              <div className="col-span-2 text-center py-12 text-muted-foreground border rounded-lg border-dashed">
+                No videos found. Upload one to get started.
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
