@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getVideos, createVideo, deleteVideo, getUploadUrl, uploadFileToS3 } from '../api';
+import { getVideos, createVideo, deleteVideo, uploadVideoFile } from '../api';
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -48,14 +48,12 @@ export default function Videos() {
     try {
       setUploading(true);
 
-      const { uploadUrl } = await getUploadUrl(file.name);
-      await uploadFileToS3(uploadUrl, file);
-      const fileUrl = uploadUrl.split('?')[0];
+      const { url } = await uploadVideoFile(file);
 
       createMutation.mutate({
         title,
         description,
-        url: fileUrl,
+        url,
         userId: Number(userId)
       });
 

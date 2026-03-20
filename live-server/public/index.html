@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Live Stream</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #0f0f0f; color: #eee; display: flex; height: 100vh; }
+    #player-section { flex: 1; display: flex; flex-direction: column; padding: 16px; }
+    video { width: 100%; border-radius: 8px; background: #000; max-height: 70vh; }
+    #status { margin: 8px 0; font-size: 13px; color: #888; }
+    #chat-section { width: 320px; display: flex; flex-direction: column; border-left: 1px solid #222; }
+    #chat-header { padding: 12px 16px; font-weight: 600; border-bottom: 1px solid #222; }
+    #messages { flex: 1; overflow-y: auto; padding: 10px 16px; font-size: 13px; }
+    .msg { margin: 6px 0; }
+    .msg .user { font-weight: 600; color: #a78bfa; margin-right: 6px; }
+    .sys { color: #666; font-style: italic; font-size: 12px; margin: 4px 0; }
+    #chat-input-row { display: flex; padding: 10px; gap: 8px; border-top: 1px solid #222; }
+    #chat-input-row input { flex: 1; background: #222; border: 1px solid #333; border-radius: 6px; padding: 8px; color: #eee; font-size: 13px; }
+    #chat-input-row button { background: #7c3aed; border: none; border-radius: 6px; padding: 8px 14px; color: #fff; cursor: pointer; }
+    #join-modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; }
+    #join-box { background: #1a1a1a; padding: 28px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 280px; }
+    #join-box input { background: #222; border: 1px solid #444; border-radius: 6px; padding: 10px; color: #eee; font-size: 14px; }
+    #join-box button { background: #7c3aed; border: none; border-radius: 6px; padding: 10px; color: #fff; cursor: pointer; font-size: 14px; }
+    #join-box h2 { font-size: 16px; }
+  </style>
+</head>
+<body>
+
+<div id="player-section">
+  <video id="video" controls autoplay muted></video>
+  <div id="status">Connecting...</div>
+</div>
+
+<div id="chat-section">
+  <div id="chat-header">Live Chat</div>
+  <div id="messages"></div>
+  <div id="chat-input-row">
+    <input id="msg-input" placeholder="Say something..." maxlength="200">
+    <button onclick="sendMsg()">Send</button>
+  </div>
+</div>
+
+<div id="join-modal">
+  <div id="join-box">
+    <h2>Join stream</h2>
+    <input id="stream-key-input" placeholder="Stream key (e.g. live_test)" value="live_test">
+    <input id="username-input" placeholder="Your name">
+    <button onclick="joinStream()">Watch</button>
+  </div>
+</div>
+
+<script>
+  let socket, streamKey, username;
+
+  function joinStream() {
+    streamKey = document.getElementById('stream-key-input').value.trim() || 'live_test';
+    username = document.getElementById('username-input').value.trim() || 'Viewer' + Math.floor(Math.random() * 1000);
+    document.getElementById('join-modal').style.display = 'none';
+
+    // HLS player setup
+    const video = document.getElementById('video');
+    const params = new URLSearchParams(window.location.search);
+    const keyFromQuery = params.get('streamKey');
+    if (keyFromQuery) {
+      streamKey = keyFromQuery;
+    }
+    const hlsUrl = `/streams/${streamKey}/index.m3u8`;
+    document.getElementById('status').textContent = `Loading ${hlsUrl} ...`;
+
+    if (Hls.isSupported()) {
+      const hls = new Hls({ lowLatencyMode: true });
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        video.play();
+        document.getElementById('status').textContent = `Playing: ${streamKey}`;
+      });
+      hls.on(Hls.Events.ERROR, (event, data) => {
+        const code = data?.response?.code;
+        const detail = data?.details;
+        const type = data?.type;
+        const fatal = data?.fatal;
+        document.getElementById('status').textContent =
+          `HLS error: type=${type} details=${detail}${code ? ` http=${code}` : ''}${fatal ? ' (fatal)' : ''}`;
+
+        // Retry on non-fatal errors commonly seen during startup.
+        if (!fatal) {
+          setTimeout(() => hls.loadSource(hlsUrl), 3000);
+        }
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl; // Safari native HLS
+      video.play();
+    }
+
+    // Socket.io chat
+    socket = io();
+    socket.emit('join', { username, streamKey });
+
+    socket.on('message', ({ username: u, text }) => {
+      addMsg(`<span class="user">${u}</span>${escHtml(text)}`);
+    });
+    socket.on('system', ({ msg }) => {
+      addMsg(`<span class="sys">${msg}</span>`, true);
+    });
+  }
+
+  function sendMsg() {
+    const input = document.getElementById('msg-input');
+    const text = input.value.trim();
+    if (!text || !socket) return;
+    socket.emit('message', { streamKey, text });
+    input.value = '';
+  }
+
+  document.getElementById('msg-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendMsg();
+  });
+
+  function addMsg(html, sys = false) {
+    const el = document.createElement('div');
+    el.className = sys ? 'sys' : 'msg';
+    el.innerHTML = html;
+    const msgs = document.getElementById('messages');
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function escHtml(t) {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
+

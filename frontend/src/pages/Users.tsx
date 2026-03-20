@@ -37,6 +37,8 @@ export default function Users() {
 
   if (isLoading) return <div className="p-4 text-center">Loading users...</div>;
 
+  const userList = Array.isArray(users) ? users : [];
+
   return (
     <div className="grid gap-8 grid-cols-1 md:grid-cols-2">
       <Card>
@@ -90,7 +92,7 @@ export default function Users() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users?.map((u: any) => (
+              {userList.map((u: any) => (
                 <TableRow key={u.id}>
                   <TableCell className="font-medium">{u.id}</TableCell>
                   <TableCell>{u.name}</TableCell>
@@ -107,7 +109,7 @@ export default function Users() {
                   </TableCell>
                 </TableRow>
               ))}
-              {!users?.length && (
+              {!userList.length && (
                 <TableRow>
                   <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
                     No users found.

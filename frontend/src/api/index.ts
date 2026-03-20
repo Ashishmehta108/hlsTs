@@ -19,9 +19,15 @@ export const createVideo = (data: { title: string; description: string; url: str
 export const updateVideo = (id: number, data: { title: string; description: string; url: string }) => api.put(`/videos/${id}`, data).then(res => res.data);
 export const deleteVideo = (id: number) => api.delete(`/videos/${id}`).then(res => res.data);
 
-// S3 Upload specific
-export const getUploadUrl = (filename: string) => api.post('/videos/upload-url', { filename }).then(res => res.data);
-export const uploadFileToS3 = (uploadUrl: string, file: File) => axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type } });
+// ImageKit upload
+export const uploadVideoFile = async (file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await api.post('/videos/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data as { url: string };
+};
 
 // Streams API
 export const getStreams = () => api.get('/streams').then(res => res.data);
@@ -31,3 +37,4 @@ export const updateStream = (id: number, data: { title: string; isLive: number }
 export const deleteStream = (id: number) => api.delete(`/streams/${id}`).then(res => res.data);
 
 export default api;
+ 

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { userController } from '../controllers/userController';
-import { videoController } from '../controllers/videoController';
+import { videoController, videoUploadMiddleware } from '../controllers/videoController';
 import { streamController } from '../controllers/streamController';
 
 const router = Router();
@@ -18,7 +18,7 @@ router.get('/videos', videoController.getAll);
 router.get('/videos/:id', videoController.getById);
 router.put('/videos/:id', videoController.update);
 router.delete('/videos/:id', videoController.delete);
-router.post('/videos/upload-url', videoController.getUploadUrl); // Special R2/S3 route
+router.post('/videos/upload', videoUploadMiddleware, videoController.upload);
 
 // Streams
 router.post('/streams', streamController.create);

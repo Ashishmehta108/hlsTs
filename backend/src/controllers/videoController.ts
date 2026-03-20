@@ -2,9 +2,12 @@ import { Request, Response } from 'express';
 import { db } from '../db';
 import { videos } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import { s3Service } from '../services/s3Service';
+import multer, { Multer } from 'multer';
+import { imagekitService } from '../services/imagekitService';
 
-const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'my-bucket';
+const upload: Multer = multer();
+
+export const videoUploadMiddleware = upload.single('file');
 
 export const videoController = {
   async create(req: Request, res: Response) {
@@ -60,15 +63,16 @@ export const videoController = {
     }
   },
 
-  async getUploadUrl(req: Request, res: Response) {
+  async upload(req: Request & { file?: any }, res: Response) {
     try {
-      const { filename } = req.body;
-      if (!filename) return res.status(400).json({ error: 'Filename is required' });
+      if (!req.file) {
+        return res.status(400).json({ error: 'File is required' });
+      }
 
-      const url = await s3Service.getUploadUrl(BUCKET_NAME, `videos/${Date.now()}_${filename}`);
-      res.json({ uploadUrl: url });
+      const url = await imagekitService.uploadVideo(req.file.buffer, req.file.originalname);
+      return res.json({ url });
     } catch (error) {
-      res.status(500).json({ error: 'Failed to generate upload URL' });
+      return res.status(500).json({ error: 'Failed to upload video' });
     }
   }
 };

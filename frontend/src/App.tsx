@@ -27,7 +27,7 @@ function App() {
                 <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6">
                   <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Live Streaming Dashboard</h1>
                   <p className="text-xl text-muted-foreground max-w-2xl">
-                    Manage your users, organize video uploads via S3/R2, and generate stream keys for live broadcasting seamlessly.
+                    Manage your users, organize video uploads via ImageKit, and generate stream keys for live broadcasting seamlessly.
                   </p>
                   <div className="flex gap-4">
                     <Link to="/users" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-8 py-2">
